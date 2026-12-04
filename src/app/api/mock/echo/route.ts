@@ -5,8 +5,17 @@ const SENSITIVE_HEADERS = new Set([
   "x-api-key",
   "api-key",
   "cookie",
+  "set-cookie",
   "proxy-authorization",
 ]);
+
+function isSensitiveOrPlatformHeader(name: string): boolean {
+  const lower = name.toLowerCase();
+  if (SENSITIVE_HEADERS.has(lower)) return true;
+  if (lower.startsWith("x-vercel-")) return true;
+  if (/(token|secret|signature|key|auth|credential)/i.test(lower)) return true;
+  return false;
+}
 
 async function handleEcho(req: NextRequest) {
   const url = new URL(req.url);
@@ -17,7 +26,11 @@ async function handleEcho(req: NextRequest) {
 
   const receivedHeaders: Record<string, string> = {};
   req.headers.forEach((value, key) => {
-    if (SENSITIVE_HEADERS.has(key.toLowerCase())) {
+    const lower = key.toLowerCase();
+    if (lower.startsWith("x-vercel-")) {
+      return;
+    }
+    if (isSensitiveOrPlatformHeader(key)) {
       receivedHeaders[key] = `[REDACTED:${value.length} chars received]`;
     } else {
       receivedHeaders[key] = value;
